@@ -1,0 +1,14 @@
+torch
+torch-geometric
+torch-scatter
+torch-sparse
+rdkit-pypi
+numpy
+pandas
+scipy
+einops
+networkx
+tqdm
+psutil
+wandb
+h5py

@@ -1,0 +1,23 @@
+{
+  "dataset_path": "expert.pt",
+  "dataset_type": "original",
+  "total_samples": 2000,
+  "total_trajectories": 145,
+  "total_end_states": 145,
+  "unique_end_states": 81,
+  "total_possible_states": 3773,
+  "state_coverage": 0.02146832759077657,
+  "l1_error": 0.00027714468888007104,
+  "kl_divergence": 0.0012806016020476818,
+  "num_modes_found": 13,
+  "total_possible_modes": 16,
+  "mode_coverage": 0.8125,
+  "most_common_state": [
+    "(6, 6, 6, 6)",
+    7
+  ],
+  "least_common_state": [
+    "(0, 0, 6, 0)",
+    1
+  ]
+}

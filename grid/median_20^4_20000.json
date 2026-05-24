@@ -1,0 +1,23 @@
+{
+  "dataset_path": "median_20^4.pt",
+  "dataset_type": "original",
+  "total_samples": 20000,
+  "total_trajectories": 538,
+  "total_end_states": 538,
+  "unique_end_states": 519,
+  "total_possible_states": 157757,
+  "state_coverage": 0.003289869863143949,
+  "l1_error": 1.192052150145173e-05,
+  "kl_divergence": 3.9778955397196114e-05,
+  "num_modes_found": 15,
+  "total_possible_modes": 16,
+  "mode_coverage": 0.9375,
+  "most_common_state": [
+    "(2, 16, 15, 0)",
+    3
+  ],
+  "least_common_state": [
+    "(15, 0, 0, 3)",
+    1
+  ]
+}

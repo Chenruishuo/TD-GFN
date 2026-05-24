@@ -1,0 +1,23 @@
+{
+  "dataset_path": "bad.pt",
+  "dataset_type": "original",
+  "total_samples": 20000,
+  "total_trajectories": 1425,
+  "total_end_states": 1425,
+  "unique_end_states": 1205,
+  "total_possible_states": 3773,
+  "state_coverage": 0.31937450304797244,
+  "l1_error": 0.0005019472446292639,
+  "kl_divergence": 0.0021801262628287077,
+  "num_modes_found": 6,
+  "total_possible_modes": 16,
+  "mode_coverage": 0.375,
+  "most_common_state": [
+    "(0, 0, 7, 0)",
+    5
+  ],
+  "least_common_state": [
+    "(7, 0, 0, 0)",
+    1
+  ]
+}

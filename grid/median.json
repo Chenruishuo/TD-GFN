@@ -1,0 +1,20 @@
+{
+  "dataset_path": "median.pt",
+  "dataset_type": "original",
+  "total_samples": 20212,
+  "total_trajectories": 1552,
+  "total_end_states": 1552,
+  "unique_end_states": 196,
+  "total_possible_states": 3773,
+  "state_coverage": 0.05194805194805195,
+  "l1_error": 8.451705070910975e-05,
+  "kl_divergence": 4.566208735923283e-05,
+  "most_common_state": [
+    "(np.int64(1), np.int64(6), np.int64(1), np.int64(6))",
+    44
+  ],
+  "least_common_state": [
+    "(np.int64(0), np.int64(7), np.int64(6), np.int64(5))",
+    1
+  ]
+}
