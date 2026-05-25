@@ -1,90 +1,156 @@
-# TD-GFN: Trajectory-Distilled GFlowNet
+# TD-GFN
 
-Official implementation of *Trajectory-Distilled GFlowNet* (ICML 2026).
+[![ICML 2026](https://img.shields.io/badge/ICML-2026-blue.svg)](https://icml.cc/Conferences/2026)
+[![arXiv](https://img.shields.io/badge/arXiv-2505.20110-b31b1b.svg)](https://arxiv.org/abs/2505.20110)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+Official implementation of **["Beyond the Proxy: Trajectory-Distilled Guidance for Offline GFlowNet Training"](https://arxiv.org/abs/2505.20110)** (ICML 2026), by Ruishuo Chen, Xun Wang, Rui Hu, Zhuoran Li, and Longbo Huang (IIIS, Tsinghua University).
+
+## TL;DR
+
+**TD-GFN** is a proxy-free framework for training GFlowNets from an offline trajectory dataset. We use inverse RL to distill dense, transition-level edge rewards from the data, then apply them *indirectly* — through **DAG pruning** and **prioritized backward sampling** — while keeping gradient updates anchored to ground-truth terminal rewards. The result: faster convergence and higher sample quality than both proxy-based and prior proxy-free baselines, with no risk of reward-model error propagation.
+
+<p align="center">
+  <img src="assets/motivation.png" width="90%" alt="Different DAG edges contribute unequally; TD-GFN learns which ones matter and prunes the rest.">
+</p>
 
 ## Method
 
-TD-GFN is a proxy-free training framework for GFlowNets that operates entirely on offline trajectories. We extract dense edge-level rewards from offline data via inverse reinforcement learning, then guide policy training with DAG pruning and prioritized backward sampling. Gradient updates use only ground-truth terminal rewards, which prevents reward-model error propagation. Empirically TD-GFN converges 2–6× faster than proxy-based and proxy-free baselines.
+<p align="center">
+  <img src="assets/algorithm.png" width="92%" alt="TD-GFN training pipeline.">
+</p>
 
-The main TD-GFN algorithm lives in `mols/offline_mols.py` and is selected via `--obj=dac-fm` (the `dac-` prefix is a development-period name; this *is* TD-GFN). A QM-objective variant is `--obj=dac-qm`.
+1. **Edge rewards via IRL.** Using the GFlowNet ↔ entropy-regularized RL equivalence (Tiapkin et al., 2024), run max-causal-entropy IRL on a rebalanced offline dataset to recover an edge-level reward `R_E : E → ℝ`.
+2. **DAG pruning.** Drop low-utility transitions based on `R_E`, yielding a compact subgraph.
+3. **Prioritized backward sampling + clean gradients.** Sample trajectories backward with probabilities shaped by both terminal and edge rewards; the policy loss (FM / TB / SubTB / DB) uses **only ground-truth terminal rewards** — `R_E` never enters the gradient, which keeps the policy insulated from IRL estimation error.
 
-## Tasks
+## Results
 
-- `mols/` — sEH binding affinity (primary task)
-- `grid/` — Hypergrid
-- `bioseq/` — antimicrobial peptide design (AMP)
+### Molecule design (sEH binding)
 
-Note: the `recommend/` (MovieLens-1M) appendix experiment is not included in this open-source release.
+<p align="center">
+  <img src="assets/stars.png" width="55%" alt="Top-10 reward vs. convergence on molecule design.">
+</p>
 
-## Quickstart (mols)
+On the 1,500-trajectory offline dataset, TD-GFN matches or exceeds proxy-based baselines' top-10 reward while needing substantially fewer training trajectories.
+
+### Hypergrid
+
+<p align="center">
+  <img src="assets/grid_quality.png" width="55%" alt="Empirical L1 error and modes found on hypergrid (Median / Bad datasets).">
+</p>
+
+Across dataset qualities, TD-GFN drives the empirical L1 error down faster and discovers more modes than COFlowNet, Dataset-GFN, CQL, IQL, BC, and rebalanced GAIL.
+
+### Biosequence (AMP)
+
+<p align="center">
+  <img src="assets/reward_diversity_comparison.png" width="38%" alt="Top-100 reward and Top-100 diversity on the AMP design benchmark.">
+</p>
+
+On AMP sequence design, TD-GFN attains the highest top-100 reward and matches or exceeds the best top-100 diversity across all baselines (CQL, IQL, BC, Dataset-GFN, Proxy-GFN, COFlowNet, rebalanced GAIL).
+
+See the [paper](https://arxiv.org/abs/2505.20110) for full ablations and additional metrics.
+
+## Repository
+
+```
+TD-GFN/
+├── mols/    # Molecule design (sEH binding) — primary task
+├── grid/    # Hypergrid (8², 20⁴, 256²)
+├── bioseq/  # AMP sequence design
+├── setup/   # One-shot conda installers
+└── assets/  # Paper figures used here
+```
+
+The TD-GFN algorithm lives in `mols/offline_mols.py` (`--obj=dac-fm` / `--obj=dac-qm`) and `mols/DAC.py`. The `dac-*` naming is a development-period artifact — it's the TD-GFN method from the paper.
+
+## Installation
+
+Each task gets its own conda env.
 
 ```bash
-# Option A: pip
-pip install -r mols/requirements.txt
+bash setup/install_mols.sh    # env 'mols'         (~5 min)
+bash setup/install_grid.sh    # env 'gflownet-rl'  (~3 min)
+bash setup/install_bioseq.sh  # env 'bioseq'      (~15 min; pulls LFS files)
+```
 
-# Option B: conda (recommended if matching CUDA via pyg wheels is finicky)
-# conda env create -n mols -f mols/environment.yml   # if a per-task env file is added later
+Pass an alternate env name as the first arg if you want to override the default.
 
-cd mols
+**Prerequisites:** `conda`, a CUDA-capable GPU (CPU is fine for `grid`), and ~5 GB free for the bioseq oracle (ProtT5 / AlBert; auto-downloaded from Hugging Face on first AMP run).
+
+**Data:** Small offline datasets and the pretrained mols reward proxy ship with the repo. The empty `bioseq/{clamp-gen-data,design-bench,Rostlab}/` directories are placeholders — `install_bioseq.sh` installs everything as proper Python packages, and `Rostlab/` is just the Hugging Face runtime cache.
+
+## Reproducing experiments
+
+### Molecule design (primary)
+
+```bash
+conda activate mols && cd mols
 WANDB_MODE=disabled bash run_main_td_gfn_fm.sh
 ```
 
-`torch-scatter` and `torch-sparse` must match your torch + CUDA version. See <https://data.pyg.org/whl/> for matching wheels.
-
-The `source activate mols` line in the run scripts assumes a conda env literally named `mols`. Adjust to your env name if different, or comment it out and use a pre-activated env.
-
-## Reproducing paper experiments
-
-All scripts live in `mols/`. Each kicks off the multi-seed sweep used in the paper. Use `WANDB_MODE=disabled` prefix or `wandb disabled` if you don't want to log to Weights & Biases.
-
-| Paper experiment | Script |
+| Experiment | Script |
 |---|---|
-| **TD-GFN main (FM objective)** | `mols/run_main_td_gfn_fm.sh` |
+| **TD-GFN (FM objective)** | `mols/run_main_td_gfn_fm.sh` |
 | TD-GFN with QM objective | `mols/run_td_gfn_qm.sh` |
-| Ablation: FM with vs. without DAG mask | `mols/run_ablation_fm_mask.sh` |
-| Ablation: online-origin multi-seed | `mols/run_ablation_online_origin.sh` |
-| Baselines: CQL + IQL (bundled with TD-GFN main) | `mols/run_main_td_gfn_fm.sh` |
-| Baselines: GAIL + BC imitation | `mols/run_imitation_gail_bc.sh` |
-| Baseline: BraVE (simplified) | `mols/run_brave.sh` |
-| Baseline: BraVE (full, with action branch + BC penalty) | `mols/run_brave_full.sh` |
-| Baseline: Online proxy-guided GFlowNet | `mols/run_online.sh` |
-| Baseline: QM-objective GFlowNet | `mols/run_qm.sh` |
+| Ablation: FM ± DAG mask | `mols/run_ablation_fm_mask.sh` |
+| Ablation: online-origin | `mols/run_ablation_online_origin.sh` |
+| CQL + IQL (bundled w/ main) | `mols/run_main_td_gfn_fm.sh` |
+| GAIL + BC imitation | `mols/run_imitation_gail_bc.sh` |
+| BraVE | `mols/run_brave.sh`, `mols/run_brave_full.sh` |
+| Online proxy-guided | `mols/run_online.sh` |
+| QM-objective GFN | `mols/run_qm.sh` |
 
-For grid and bioseq tasks, see the per-task entry points (`grid/conservative.py`, `bioseq/offline_amp.py`).
-
-## Data
-
-Most data required by the mols task is already included under `mols/data/` and `mols/mask_data/` (offline trajectories, forward masks, pretrained proxy). The `1k` smoke-test slice lets you sanity-check training in ~2 minutes:
+### Hypergrid
 
 ```bash
-cd mols
-WANDB_MODE=disabled python offline_mols.py \
-  --obj=dac-fm --gail_reward_coef=1.0 --cuda=0 --seed=0 \
-  --num_iterations=100 --data_size=1000
+conda activate gflownet-rl && cd grid
+
+# TD-GFN variants
+python dac_gfn.py             --dataType=expert.pt
+python dac_backward.py        --dataType=expert.pt
+python dac_backward_target.py --dataType=expert_backward_target.pt
+python dac_backward_uniform.py --dataType=expert_backward_uniform.pt
+
+# Baselines: conservative.py (COFlowNet), cql.py, BC.py, online.py
 ```
 
-Larger / external datasets:
+Datasets: `{expert,median,mixed,bad,random}[_8^2|_20^4][_backward_{target,uniform}].pt`.
 
-- **`mols/data/docked_mols.h5`** — only the gzipped form (`docked_mols.h5.gz`) is shipped; unzip if needed.
-- **`grid/*.pt`** — 19 offline trajectory datasets (~600 MB total). If you cloned a release without these, host them externally and add a `download_data.sh`. (Skipping these means you cannot reproduce the grid task.)
-- **`bioseq` Python dependencies** — `bioseq/lib/` imports `clamp_common_eval` and `design_bench` at module load. Install via `pip install clamp_common_eval design-bench`. The empty `bioseq/clamp-gen-data/`, `bioseq/design-bench/`, `bioseq/Rostlab/` directories in the source repo are placeholders and do **not** need to be cloned — `clamp-gen-data/data/dataset/*` is only used by `bioseq/new_data.py` (data preparation; skip if using the shipped `offline_dataset/offline_data*.pkl`). `Rostlab/` is the HuggingFace transformers cache directory, populated automatically at runtime.
-- **`bioseq/offline_dataset/.../gail_weights_*.pth`** — pretrained GAIL/DAC discriminators *not* included. The bioseq DAC/GAIL objectives will retrain them from scratch on first run.
+### Biosequence (AMP)
 
-## Pretrained baselines (mols)
+```bash
+conda activate bioseq && cd bioseq
 
-`mols/models/` (CQL/IQL/BC/DAC checkpoints) is *not* shipped. The baseline scripts retrain checkpoints on demand.
+bash dac.sh           # TD-GFN
+bash repro.sh         # FM (cfn) + TB (gfn) baselines
+bash online.sh        # online proxy-guided
+bash bc_imitation.sh  # BC + DAC-imitation
+bash offline_rl.sh    # CQL + IQL
+```
+
+## Notes
+
+- **Wandb** logs by default. Pass `WANDB_MODE=disabled` or run `wandb disabled` once to skip.
+- The mols run scripts end with `source activate mols`; edit if your env has a different name.
+- For smaller / debug runs, use `--data_size=1000` (or `10000`) together with the matching `mols/mask_data/forward_mask-1000.pkl` / `forward_mask-10000.pkl` shipped in the repo.
 
 ## Citation
 
 ```bibtex
-@inproceedings{tdgfn2026,
-  title     = {Trajectory-Distilled GFlowNet},
-  author    = {<authors>},
-  booktitle = {ICML},
+@inproceedings{chen2026tdgfn,
+  title     = {Beyond the Proxy: Trajectory-Distilled Guidance for Offline GFlowNet Training},
+  author    = {Chen, Ruishuo and Wang, Xun and Hu, Rui and Li, Zhuoran and Huang, Longbo},
+  booktitle = {Proceedings of the 43rd International Conference on Machine Learning (ICML)},
   year      = {2026}
 }
 ```
 
+## Acknowledgements
+
+Builds on COFlowNet (repo scaffolding) and Jain et al. 2022 (bioseq library, under `bioseq/LICENSE.md`); AMP oracle uses the MJ10 forks of [design-bench](https://github.com/MJ10/design-bench) and [clamp-gen-data](https://github.com/MJ10/clamp-gen-data).
+
 ## License
 
-Top-level MIT (see `LICENSE`). `bioseq/LICENSE.md` carries the upstream license for code derived from external bioseq projects.
+[MIT](LICENSE). Upstream files retain their original licenses (`bioseq/LICENSE.md`).
